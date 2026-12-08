@@ -1,0 +1,216 @@
+{
+  "entities": {
+    "University": {
+      "title": "University",
+      "description": "Supported university institution record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "code": { "type": "string", "minLength": 2, "maxLength": 20 },
+        "city": { "type": "string", "maxLength": 80 },
+        "country": { "type": "string", "maxLength": 80 },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["id", "name", "code", "isActive"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Item category classification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "name", "slug", "sortOrder"]
+    },
+    "Location": {
+      "title": "Location",
+      "description": "Campus landmark or building location.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "universityId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "zone": { "type": "string", "maxLength": 80 },
+        "isHandoverPoint": { "type": "boolean" }
+      },
+      "required": ["id", "universityId", "name", "isHandoverPoint"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered university community member profile with PII isolated to owner and admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "registrationNumber": { "type": "string", "maxLength": 60 },
+        "department": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "role": { "type": "string", "enum": ["student", "staff", "admin"] },
+        "universityId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "notificationsEnabled": { "type": "boolean" },
+        "isSuspended": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "email", "role", "universityId", "notificationsEnabled", "isSuspended", "createdAt", "updatedAt"]
+    },
+    "Item": {
+      "title": "Item",
+      "description": "Public lost or found item listing without private verification secrets.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "universityId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "categoryId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "locationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "itemType": { "type": "string", "enum": ["LOST", "FOUND"] },
+        "itemStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "CLAIM_PENDING", "CLAIMED", "RECOVERED", "REJECTED", "CLOSED"] },
+        "isPublic": { "type": "boolean" },
+        "imageUrl": { "type": "string", "maxLength": 1500 },
+        "handoverLocation": { "type": "string", "maxLength": 160 },
+        "dateReported": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "reporterName", "universityId", "categoryId", "locationId", "itemName", "description", "itemType", "itemStatus", "isPublic", "dateReported", "createdAt", "updatedAt"]
+    },
+    "ItemPrivateDetails": {
+      "title": "ItemPrivateDetails",
+      "description": "Protected identifying marks or serial numbers restricted to owner, staff, and admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "identifyingMarks": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "identifyingMarks", "createdAt"]
+    },
+    "Claim": {
+      "title": "Claim",
+      "description": "Ownership verification claim submitted for a found or lost listing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "itemOwnerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "claimantId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "claimantName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ownershipDescription": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "evidenceUrl": { "type": "string", "maxLength": 1500 },
+        "claimStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "RECOVERED"] },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "reviewNotes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "itemId", "itemName", "itemOwnerId", "claimantId", "claimantName", "ownershipDescription", "claimStatus", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Authorized handover coordination message between claimant, reporter, and staff.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemName": { "type": "string", "maxLength": 140 },
+        "senderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "recipientId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "itemId", "senderId", "senderName", "recipientId", "body", "isRead", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Real-time user notification including AI item match alerts and claim status updates.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["MATCH_ALERT", "CLAIM_UPDATE", "MESSAGE", "SYSTEM"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "relatedItemId": { "type": "string", "maxLength": 128 },
+        "matchedItemId": { "type": "string", "maxLength": 128 },
+        "confidenceScore": { "type": "number" },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "senderId", "type", "title", "message", "isRead", "createdAt"]
+    },
+    "RecoveryRecord": {
+      "title": "RecoveryRecord",
+      "description": "Verified item handover and recovery completion log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "claimId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "verifiedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "verifierName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "handoverLocation": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "handoverNotes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "itemId", "itemName", "claimId", "ownerId", "ownerName", "verifiedBy", "verifierName", "handoverLocation", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/universities/{universityId}": {
+      "schema": { "$ref": "#/entities/University" },
+      "description": "Directory of participating universities starting with Maseno University."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Standardized lost and found item categories."
+    },
+    "/locations/{locationId}": {
+      "schema": { "$ref": "#/entities/Location" },
+      "description": "Campus zones, buildings, and security handover points."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles keyed by Firebase Auth UID."
+    },
+    "/items/{itemId}": {
+      "schema": { "$ref": "#/entities/Item" },
+      "description": "Publicly searchable lost and found item reports."
+    },
+    "/items/{itemId}/private/{detailId}": {
+      "schema": { "$ref": "#/entities/ItemPrivateDetails" },
+      "description": "Private identifying details for an item report."
+    },
+    "/claims/{claimId}": {
+      "schema": { "$ref": "#/entities/Claim" },
+      "description": "Ownership verification claims restricted to claimant, reporter, staff, and admin."
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Direct coordination messages between authorized parties."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Per-user alerts including automated Gemini AI match notifications."
+    },
+    "/recoveryRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/RecoveryRecord" },
+      "description": "Audit records of verified item recoveries and handovers."
+    }
+  }
+}

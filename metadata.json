@@ -1,0 +1,6 @@
+{
+  "name": "CampusFind",
+  "description": "Campus Lost and Found Management System for reporting, AI-assisted matching, and securely recovering missing belongings across Maseno University.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
