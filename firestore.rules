@@ -201,7 +201,7 @@ service cloud.firestore {
         data.dataUrl is string &&
         data.dataUrl.size() >= 30 &&
         data.dataUrl.size() <= 350000 &&
-        data.dataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$') &&
+        data.dataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,.*') &&
         data.createdAt is timestamp;
     }
 
