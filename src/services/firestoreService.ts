@@ -169,27 +169,94 @@ export async function saveLocation(loc: CampusLocation): Promise<void> {
   }
 }
 
-// --- Image Upload Helper ---
+// --- Persistent Image Storage (Firestore itemPhotos) ---
+const FS_PHOTO_PREFIX = 'fs-photo:';
+const photoCache = new Map<string, string>();
+const photoInFlight = new Map<string, Promise<string | null>>();
+
+export function getCachedItemPhoto(imageUrl?: string): string | null {
+  if (!imageUrl) return null;
+  if (!imageUrl.startsWith(FS_PHOTO_PREFIX)) return imageUrl;
+  const photoId = imageUrl.slice(FS_PHOTO_PREFIX.length);
+  return photoCache.get(photoId) ?? null;
+}
+
+export async function resolveItemPhoto(imageUrl?: string): Promise<string | null> {
+  if (!imageUrl) return null;
+  if (!imageUrl.startsWith(FS_PHOTO_PREFIX)) return imageUrl;
+
+  const photoId = imageUrl.slice(FS_PHOTO_PREFIX.length).trim();
+  if (!photoId) return null;
+
+  const cached = photoCache.get(photoId);
+  if (cached) return cached;
+
+  const existingPromise = photoInFlight.get(photoId);
+  if (existingPromise) return existingPromise;
+
+  const promise = (async () => {
+    try {
+      const snap = await getDoc(doc(db, 'itemPhotos', photoId));
+      if (!snap.exists()) return null;
+      const data = snap.data() as { dataUrl?: string };
+      if (typeof data.dataUrl === 'string' && data.dataUrl.length > 0) {
+        photoCache.set(photoId, data.dataUrl);
+        return data.dataUrl;
+      }
+      return null;
+    } catch (error) {
+      console.warn('Could not load item photo:', photoId, error);
+      return null;
+    } finally {
+      photoInFlight.delete(photoId);
+    }
+  })();
+
+  photoInFlight.set(photoId, promise);
+  return promise;
+}
+
 export async function uploadItemPhoto(dataUrl: string): Promise<string> {
   const user = auth.currentUser;
   if (!user) {
     throw new Error('Please sign in to upload photos.');
   }
-  const token = await user.getIdToken();
-  const res = await fetch('/api/uploads', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ dataUrl }),
-  });
-
-  const payload = (await res.json()) as { imageUrl?: string; error?: string };
-  if (!res.ok || !payload.imageUrl) {
-    throw new Error(payload.error || 'Failed to upload image.');
+  if (!user.emailVerified) {
+    throw new Error('Please verify your email address before uploading photos.');
   }
-  return payload.imageUrl;
+  if (!/^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) {
+    throw new Error('Unsupported image format. Please use JPEG, PNG, or WebP.');
+  }
+  if (dataUrl.length > 345_000) {
+    throw new Error('Image is still too large after compression. Please choose a smaller photo.');
+  }
+
+  const photoId = crypto.randomUUID();
+  const path = `itemPhotos/${photoId}`;
+  try {
+    await setDoc(doc(db, 'itemPhotos', photoId), {
+      id: photoId,
+      userId: user.uid,
+      dataUrl,
+      createdAt: serverTimestamp(),
+    });
+    photoCache.set(photoId, dataUrl);
+    return `${FS_PHOTO_PREFIX}${photoId}`;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateItemPhoto(itemId: string, imageUrl: string): Promise<void> {
+  const path = `items/${itemId}`;
+  try {
+    await updateDoc(doc(db, 'items', itemId), {
+      imageUrl: clampText(imageUrl, FIELD_LIMITS.IMAGE_URL_MAX),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
 }
 
 // --- Items ---

@@ -325,6 +325,17 @@ function CampusFindShell() {
             onMessageSent={() => {
               void loadUserWorkspaceData();
             }}
+            onItemPhotoUpdated={(itemId, newImageUrl) => {
+              setSelectedItem((prev) =>
+                prev && prev.id === itemId ? { ...prev, imageUrl: newImageUrl } : prev
+              );
+              setPublicItems((prev) =>
+                prev.map((it) =>
+                  it.id === itemId ? { ...it, imageUrl: newImageUrl } : it
+                )
+              );
+              void loadUserWorkspaceData();
+            }}
           />
         )}
 

@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  ImagePlus,
+  Loader2,
   Lock,
   MapPin,
   MessageSquare,
@@ -21,10 +23,15 @@ import {
   UserProfile,
 } from '../types/campusfind';
 import {
+  getCachedItemPhoto,
   getItemPrivateDetails,
+  resolveItemPhoto,
   sendMessage,
   submitOwnershipClaim,
+  updateItemPhoto,
+  uploadItemPhoto,
 } from '../services/firestoreService';
+import { readFileAsCompressedDataUrl } from '../lib/imageUtils';
 import { getStatusLabel, StatusIcon } from './ItemCard';
 
 interface ItemDetailsScreenProps {
@@ -38,6 +45,7 @@ interface ItemDetailsScreenProps {
   onRequireAuth: () => void;
   onClaimSubmitted: () => void;
   onMessageSent: () => void;
+  onItemPhotoUpdated?: (itemId: string, newImageUrl: string) => void;
 }
 
 export function ItemDetailsScreen({
@@ -51,8 +59,14 @@ export function ItemDetailsScreen({
   onRequireAuth,
   onClaimSubmitted,
   onMessageSent,
+  onItemPhotoUpdated,
 }: ItemDetailsScreenProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [resolvedSrc, setResolvedSrc] = useState<string | null>(() =>
+    getCachedItemPhoto(item.imageUrl)
+  );
+  const [uploadingReplacement, setUploadingReplacement] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [privateDetails, setPrivateDetails] =
     useState<ItemPrivateDetails | null>(null);
 
@@ -70,6 +84,27 @@ export function ItemDetailsScreen({
 
   const canViewPrivate =
     Boolean(profile && (profile.uid === item.userId || isStaff));
+  const canEditPhoto =
+    Boolean(
+      profile &&
+        (profile.uid === item.userId || isStaff) &&
+        !['RECOVERED', 'CLOSED', 'REJECTED'].includes(item.itemStatus)
+    );
+
+  useEffect(() => {
+    setImgFailed(false);
+    const cached = getCachedItemPhoto(item.imageUrl);
+    setResolvedSrc(cached);
+    if (!item.imageUrl || cached) return;
+
+    let active = true;
+    void resolveItemPhoto(item.imageUrl).then((src) => {
+      if (active) setResolvedSrc(src);
+    });
+    return () => {
+      active = false;
+    };
+  }, [item.imageUrl]);
 
   useEffect(() => {
     let active = true;
@@ -163,6 +198,30 @@ export function ItemDetailsScreen({
     }
   };
 
+  const handleReplacePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingReplacement(true);
+    setErrorMsg('');
+    try {
+      const compressed = await readFileAsCompressedDataUrl(file);
+      const newUrl = await uploadItemPhoto(compressed);
+      await updateItemPhoto(item.id, newUrl);
+      setResolvedSrc(compressed);
+      setImgFailed(false);
+      onItemPhotoUpdated?.(item.id, newUrl);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Unable to update item photo.'
+      );
+    } finally {
+      setUploadingReplacement(false);
+      if (photoInputRef.current) {
+        photoInputRef.current.value = '';
+      }
+    }
+  };
+
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <button
@@ -177,10 +236,17 @@ export function ItemDetailsScreen({
       <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden">
         <div className="grid grid-cols-1 lg:grid-cols-12">
           {/* Media Panel */}
-          <div className="lg:col-span-5 bg-[#EFF6FF] min-h-[260px] flex items-center justify-center relative">
-            {item.imageUrl && !imgFailed ? (
+          <div className="lg:col-span-5 bg-[#EFF6FF] min-h-[260px] flex flex-col items-center justify-center relative">
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleReplacePhoto}
+              className="hidden"
+            />
+            {resolvedSrc && !imgFailed ? (
               <img
-                src={item.imageUrl}
+                src={resolvedSrc}
                 alt={item.itemName}
                 referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}
@@ -191,6 +257,26 @@ export function ItemDetailsScreen({
                 <Package className="w-12 h-12 mx-auto mb-3 opacity-75" />
                 <p className="text-sm font-semibold">{categoryName}</p>
               </div>
+            )}
+            {canEditPhoto && (
+              <button
+                type="button"
+                disabled={uploadingReplacement}
+                onClick={() => photoInputRef.current?.click()}
+                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-white/95 backdrop-blur-sm border border-slate-200 text-xs font-semibold text-[#174EA6] shadow-sm hover:bg-white cursor-pointer disabled:opacity-60"
+              >
+                {uploadingReplacement ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Uploading...</span>
+                  </>
+                ) : (
+                  <>
+                    <ImagePlus className="w-3.5 h-3.5" />
+                    <span>{resolvedSrc && !imgFailed ? 'Replace Photo' : 'Upload Photo'}</span>
+                  </>
+                )}
+              </button>
             )}
           </div>
 

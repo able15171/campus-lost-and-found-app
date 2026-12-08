@@ -193,6 +193,18 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidItemPhoto(data) {
+      return data.keys().hasAll(['id', 'userId', 'dataUrl', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'dataUrl', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.dataUrl is string &&
+        data.dataUrl.size() >= 30 &&
+        data.dataUrl.size() <= 350000 &&
+        data.dataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$') &&
+        data.createdAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     match /admins/{adminUid} {
@@ -436,6 +448,22 @@ service cloud.firestore {
         isValidId(recordId) &&
         isValidRecoveryRecord(incoming());
       allow delete: if isAdmin() && isValidId(recordId);
+    }
+
+    match /itemPhotos/{photoId} {
+      allow get: if isValidId(photoId);
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(photoId) &&
+        isValidItemPhoto(incoming()) &&
+        incoming().id == photoId &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(photoId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().userId == request.auth.uid)
+      );
     }
 
     match /meta/{docId} {

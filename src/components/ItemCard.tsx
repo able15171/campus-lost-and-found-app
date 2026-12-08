@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -9,6 +9,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { CampusLocation, Category, ItemReport, ItemStatus } from '../types/campusfind';
+import { getCachedItemPhoto, resolveItemPhoto } from '../services/firestoreService';
 
 interface ItemCardProps {
   item: ItemReport;
@@ -64,6 +65,24 @@ export function ItemCard({
   matchConfidence,
 }: ItemCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [resolvedSrc, setResolvedSrc] = useState<string | null>(() =>
+    getCachedItemPhoto(item.imageUrl)
+  );
+
+  useEffect(() => {
+    setImgFailed(false);
+    const cached = getCachedItemPhoto(item.imageUrl);
+    setResolvedSrc(cached);
+    if (!item.imageUrl || cached) return;
+
+    let active = true;
+    void resolveItemPhoto(item.imageUrl).then((src) => {
+      if (active) setResolvedSrc(src);
+    });
+    return () => {
+      active = false;
+    };
+  }, [item.imageUrl]);
 
   const categoryName =
     categories.find((c) => c.id === item.categoryId)?.name || 'Other items';
@@ -78,9 +97,9 @@ export function ItemCard({
       className="group text-left bg-white rounded-2xl border border-slate-200/90 overflow-hidden hover:border-[#3B82F6] transition-all duration-200 flex flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#174EA6]"
     >
       <div className="relative aspect-[4/3] w-full bg-[#EFF6FF] overflow-hidden">
-        {item.imageUrl && !imgFailed ? (
+        {resolvedSrc && !imgFailed ? (
           <img
-            src={item.imageUrl}
+            src={resolvedSrc}
             alt={item.itemName}
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}

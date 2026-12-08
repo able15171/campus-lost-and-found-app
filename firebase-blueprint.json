@@ -169,6 +169,18 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "itemId", "itemName", "claimId", "ownerId", "ownerName", "verifiedBy", "verifierName", "handoverLocation", "createdAt"]
+    },
+    "ItemPhoto": {
+      "title": "ItemPhoto",
+      "description": "Compressed item photograph persisted separately from public item listings so images survive server restarts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dataUrl": { "type": "string", "minLength": 30, "maxLength": 350000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "dataUrl", "createdAt"]
     }
   },
   "firestore": {
@@ -211,6 +223,10 @@
     "/recoveryRecords/{recordId}": {
       "schema": { "$ref": "#/entities/RecoveryRecord" },
       "description": "Audit records of verified item recoveries and handovers."
+    },
+    "/itemPhotos/{photoId}": {
+      "schema": { "$ref": "#/entities/ItemPhoto" },
+      "description": "Immutable compressed item photographs keyed by photo ID."
     }
   }
 }

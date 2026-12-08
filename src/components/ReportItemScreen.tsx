@@ -23,6 +23,10 @@ import {
   createItemReport,
   uploadItemPhoto,
 } from '../services/firestoreService';
+import {
+  compressImageDataUrl,
+  readFileAsCompressedDataUrl,
+} from '../lib/imageUtils';
 
 interface ReportItemScreenProps {
   initialType: ItemType;
@@ -144,49 +148,34 @@ export function ReportItemScreen({
     const video = videoRef.current;
     if (!video) return;
     const canvas = document.createElement('canvas');
-    const maxW = 960;
+    const maxW = 840;
     const scale = video.videoWidth > maxW ? maxW / video.videoWidth : 1;
     canvas.width = Math.round(video.videoWidth * scale) || 640;
     canvas.height = Math.round(video.videoHeight * scale) || 480;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    const rawDataUrl = canvas.toDataURL('image/jpeg', 0.8);
     stopCamera();
-    void handleImageDataUrl(dataUrl);
+    void compressImageDataUrl(rawDataUrl)
+      .then((compressed) => handleImageDataUrl(compressed))
+      .catch((err) => {
+        setErrorMsg(
+          err instanceof Error ? err.message : 'Unable to process captured photo.'
+        );
+      });
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setErrorMsg('Please select a JPEG, PNG, or WebP photograph.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        // Compress oversized gallery photos on a canvas before upload
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          const maxDim = 1024;
-          const scale =
-            img.width > maxDim || img.height > maxDim
-              ? maxDim / Math.max(img.width, img.height)
-              : 1;
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            void handleImageDataUrl(canvas.toDataURL('image/jpeg', 0.84));
-          }
-        };
-        img.src = reader.result;
-      }
-    };
-    reader.readAsDataURL(file);
+    void readFileAsCompressedDataUrl(file)
+      .then((compressed) => handleImageDataUrl(compressed))
+      .catch((err) => {
+        setErrorMsg(
+          err instanceof Error ? err.message : 'Unable to process selected photo.'
+        );
+      });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
