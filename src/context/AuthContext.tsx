@@ -24,10 +24,9 @@ interface AuthContextValue {
   firebaseUser: User | null;
   profile: UserProfile | null;
   authReady: boolean;
-  needsOnboarding: boolean;
   needsEmailVerification: boolean;
   signInWithGoogle: () => Promise<void>;
-  signInWithEmail: (email: string, password: string) => Promise<void>;
+  signInWithEmail: (email: string, password: string) => Promise<boolean>;
   registerWithEmail: (
     fullName: string,
     email: string,
@@ -58,14 +57,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [needsEmailVerification, setNeedsEmailVerification] = useState(false);
 
   const loadOrCreateProfile = async (user: User) => {
     if (!user.emailVerified) {
       setProfile(null);
       setNeedsEmailVerification(true);
-      setNeedsOnboarding(false);
       return;
     }
 
@@ -76,7 +73,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (snap.exists()) {
         const existing = snap.data() as UserProfile;
         setProfile(existing);
-        setNeedsOnboarding(!existing.registrationNumber && existing.role === 'student');
       } else {
         const isBootstrapAdmin =
           user.email?.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL && user.emailVerified;
@@ -106,7 +102,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         });
-        setNeedsOnboarding(initialRole === 'student');
       }
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
@@ -124,7 +119,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       } else {
         setProfile(null);
-        setNeedsOnboarding(false);
         setNeedsEmailVerification(false);
       }
       setAuthReady(true);
@@ -136,13 +130,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await signInWithPopup(auth, googleAuthProvider);
   };
 
-  const signInWithEmail = async (email: string, password: string) => {
+  const signInWithEmail = async (email: string, password: string): Promise<boolean> => {
     const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
     if (!cred.user.emailVerified) {
       setNeedsEmailVerification(true);
-    } else {
-      await loadOrCreateProfile(cred.user);
+      return false;
     }
+    await loadOrCreateProfile(cred.user);
+    return true;
   };
 
   const registerWithEmail = async (
@@ -190,7 +185,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     await firebaseSignOut(auth);
     setProfile(null);
-    setNeedsOnboarding(false);
     setNeedsEmailVerification(false);
   };
 
@@ -224,7 +218,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }
           : prev
       );
-      setNeedsOnboarding(false);
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, path);
     }
@@ -252,7 +245,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         firebaseUser,
         profile,
         authReady,
-        needsOnboarding,
         needsEmailVerification,
         signInWithGoogle,
         signInWithEmail,

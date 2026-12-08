@@ -7,13 +7,11 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { University } from '../types/campusfind';
 import { useAuth } from '../context/AuthContext';
 
 interface AuthGateModalProps {
   open: boolean;
   onClose: () => void;
-  universities: University[];
 }
 
 function formatAuthError(err: unknown): string {
@@ -36,14 +34,9 @@ function formatAuthError(err: unknown): string {
   return raw;
 }
 
-export function AuthGateModal({
-  open,
-  onClose,
-  universities,
-}: AuthGateModalProps) {
+export function AuthGateModal({ open, onClose }: AuthGateModalProps) {
   const {
     firebaseUser,
-    profile,
     needsEmailVerification,
     signInWithGoogle,
     signInWithEmail,
@@ -51,7 +44,6 @@ export function AuthGateModal({
     resendVerificationEmail,
     refreshEmailVerification,
     sendPasswordReset,
-    saveProfile,
     signOut,
   } = useAuth();
 
@@ -60,13 +52,6 @@ export function AuthGateModal({
   const [password, setPassword] = useState('');
   const [regFullName, setRegFullName] = useState('');
 
-  const [fullName, setFullName] = useState(profile?.fullName || '');
-  const [regNumber, setRegNumber] = useState(profile?.registrationNumber || '');
-  const [department, setDepartment] = useState(profile?.department || '');
-  const [phone, setPhone] = useState(profile?.phone || '');
-  const [universityId, setUniversityId] = useState(
-    profile?.universityId || 'maseno-uni'
-  );
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
@@ -79,6 +64,7 @@ export function AuthGateModal({
     setInfoMsg('');
     try {
       await signInWithGoogle();
+      onClose();
     } catch (err) {
       setErrorMsg(formatAuthError(err));
     } finally {
@@ -98,7 +84,10 @@ export function AuthGateModal({
           'Account created! Check your inbox for the verification email before proceeding.'
         );
       } else {
-        await signInWithEmail(email, password);
+        const verified = await signInWithEmail(email, password);
+        if (verified) {
+          onClose();
+        }
       }
     } catch (err) {
       setErrorMsg(formatAuthError(err));
@@ -131,6 +120,8 @@ export function AuthGateModal({
       const verified = await refreshEmailVerification();
       if (!verified) {
         setErrorMsg('Email is not verified yet. Please click the link in your inbox and try again.');
+      } else {
+        onClose();
       }
     } catch (err) {
       setErrorMsg(formatAuthError(err));
@@ -147,31 +138,6 @@ export function AuthGateModal({
       setInfoMsg('Verification email resent. Please check your inbox and spam folder.');
     } catch (err) {
       setErrorMsg(formatAuthError(err));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleCompleteProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!(fullName.trim() || profile?.fullName)) {
-      setErrorMsg('Please enter your full name.');
-      return;
-    }
-    setLoading(true);
-    setErrorMsg('');
-    try {
-      await saveProfile({
-        fullName: (fullName || profile?.fullName || '').trim(),
-        registrationNumber: regNumber.trim(),
-        department: department.trim(),
-        phone: phone.trim(),
-        universityId,
-        notificationsEnabled: true,
-      });
-      onClose();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to save profile.');
     } finally {
       setLoading(false);
     }
@@ -449,113 +415,7 @@ export function AuthGateModal({
               </button>
             </div>
           </div>
-        ) : (
-          <form onSubmit={handleCompleteProfile} className="space-y-4">
-            <div>
-              <h2 className="text-xl font-bold text-slate-900">
-                Complete Your Campus Profile
-              </h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Confirm your Maseno University details for verified item handovers.
-              </p>
-            </div>
-
-            {errorMsg && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
-                {errorMsg}
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Full Name
-              </label>
-              <input
-                type="text"
-                required
-                value={fullName || profile?.fullName || ''}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="e.g., Grace Achieng Otieno"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#174EA6] focus:outline-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  University / Campus
-                </label>
-                <select
-                  value={universityId}
-                  onChange={(e) => setUniversityId(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:border-[#174EA6] focus:outline-none"
-                >
-                  {universities.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Reg. / Staff Number
-                </label>
-                <input
-                  type="text"
-                  value={regNumber}
-                  onChange={(e) => setRegNumber(e.target.value)}
-                  placeholder="e.g., CCS/00142/023"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#174EA6] focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  School / Department
-                </label>
-                <input
-                  type="text"
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  placeholder="e.g., Computing & Informatics"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#174EA6] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Contact Phone (Private)
-                </label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="e.g., +254 712 345 678"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#174EA6] focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 pt-2">
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex-1 min-h-[46px] rounded-xl bg-[#174EA6] text-white text-sm font-semibold hover:bg-[#123E85] transition-colors disabled:opacity-60"
-              >
-                {loading ? 'Saving...' : 'Save & Continue'}
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="min-h-[46px] px-4 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
-                Skip
-              </button>
-            </div>
-          </form>
-        )}
+        ) : null}
       </div>
     </div>
   );

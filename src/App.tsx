@@ -55,7 +55,6 @@ function CampusFindShell() {
   const {
     profile,
     authReady,
-    needsOnboarding,
     needsEmailVerification,
     signOut,
     saveProfile,
@@ -168,12 +167,15 @@ function CampusFindShell() {
     return unsubscribe;
   }, [authReady, profile?.uid]);
 
-  // Prompt profile completion or email verification when needed
+  // Prompt email verification when needed, and auto-close auth modal once verified
   useEffect(() => {
-    if (authReady && (needsEmailVerification || (profile && needsOnboarding))) {
+    if (!authReady) return;
+    if (needsEmailVerification) {
       setAuthModalOpen(true);
+    } else if (profile) {
+      setAuthModalOpen(false);
     }
-  }, [authReady, profile, needsOnboarding, needsEmailVerification]);
+  }, [authReady, profile, needsEmailVerification]);
 
   const handleNavigate = (nextRoute: AppRoute) => {
     if (
@@ -405,7 +407,6 @@ function CampusFindShell() {
       <AuthGateModal
         open={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
-        universities={universities}
       />
     </div>
   );

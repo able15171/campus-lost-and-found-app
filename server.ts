@@ -239,50 +239,67 @@ async function startServer() {
         })),
       };
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: JSON.stringify(promptPayload),
-        config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          systemInstruction:
-            'You are CampusFind AI Matcher for a university lost-and-found platform. Compare the newlyReportedItem against candidateOppositeItems (where LOST matches FOUND and vice versa). Identify realistic potential matches based on item type, brand, color, model, accessories, distinctive marks, campus location proximity, and date proximity. Score each genuine candidate 0-100. Only return matches with confidenceScore >= 55, sorted highest first, maximum 5 matches. Never invent IDs; matchedItemId MUST exactly match one of the candidate ids.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              matches: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    matchedItemId: {
-                      type: Type.STRING,
-                      description: 'Exact ID from candidateOppositeItems',
+      const callGeminiMatch = () =>
+        ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: JSON.stringify(promptPayload),
+          config: {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            systemInstruction:
+              'You are CampusFind AI Matcher for a university lost-and-found platform. Compare the newlyReportedItem against candidateOppositeItems (where LOST matches FOUND and vice versa). Identify realistic potential matches based on item type, brand, color, model, accessories, distinctive marks, campus location proximity, and date proximity. Score each genuine candidate 0-100. Only return matches with confidenceScore >= 55, sorted highest first, maximum 5 matches. Never invent IDs; matchedItemId MUST exactly match one of the candidate ids.',
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                matches: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      matchedItemId: {
+                        type: Type.STRING,
+                        description: 'Exact ID from candidateOppositeItems',
+                      },
+                      confidenceScore: {
+                        type: Type.INTEGER,
+                        description: 'Match confidence score from 0 to 100',
+                      },
+                      matchReason: {
+                        type: Type.STRING,
+                        description: 'Concise 1-sentence explanation of why these two reports likely describe the same item',
+                      },
+                      matchingSignals: {
+                        type: Type.ARRAY,
+                        items: { type: Type.STRING },
+                        description: 'Short signals such as Same category, Matching color/brand, Adjacent location',
+                      },
                     },
-                    confidenceScore: {
-                      type: Type.INTEGER,
-                      description: 'Match confidence score from 0 to 100',
-                    },
-                    matchReason: {
-                      type: Type.STRING,
-                      description: 'Concise 1-sentence explanation of why these two reports likely describe the same item',
-                    },
-                    matchingSignals: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING },
-                      description: 'Short signals such as Same category, Matching color/brand, Adjacent location',
-                    },
+                    required: ['matchedItemId', 'confidenceScore', 'matchReason', 'matchingSignals'],
                   },
-                  required: ['matchedItemId', 'confidenceScore', 'matchReason', 'matchingSignals'],
                 },
               },
+              required: ['matches'],
             },
-            required: ['matches'],
           },
-        },
-      });
+        });
 
-      const rawText = (response.text ?? '{"matches":[]}').trim();
+      let response;
+      const maxAttempts = 3;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          response = await callGeminiMatch();
+          break;
+        } catch (attemptErr: unknown) {
+          const msg = attemptErr instanceof Error ? attemptErr.message : String(attemptErr);
+          const isTransient = msg.includes('503') || msg.includes('UNAVAILABLE');
+          if (!isTransient || attempt === maxAttempts) {
+            throw attemptErr;
+          }
+          await new Promise((resolve) => setTimeout(resolve, attempt * 800));
+        }
+      }
+
+      const rawText = (response?.text ?? '{"matches":[]}').trim();
       let parsed: { matches?: AiMatchResult[] } = { matches: [] };
       try {
         parsed = JSON.parse(rawText);
@@ -314,9 +331,15 @@ async function startServer() {
       res.json({ matches: cleanMatches });
     } catch (error: unknown) {
       console.error('Gemini AI matching error:', error);
-      const errMessage = error instanceof Error ? error.message : 'AI matching service error';
+      const rawMessage = error instanceof Error ? error.message : 'AI matching service error';
+      if (rawMessage.includes('503') || rawMessage.includes('UNAVAILABLE')) {
+        res.status(503).json({
+          error: 'The AI matching service is temporarily busy due to high demand. Your report was saved—please try again in a moment.',
+        });
+        return;
+      }
       res.status(502).json({
-        error: `AI matching could not complete: ${errMessage}`,
+        error: `AI matching could not complete: ${rawMessage}`,
       });
     }
   });
